@@ -2,6 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<script>
+/* Hardening: a key in the query string is moved into sessionStorage and stripped from the address bar
+   before anything else loads, so it never lands in history or leaks through a referrer header. */
+(function(){try{
+  var u=new URL(location.href),k=u.searchParams.get("key");
+  if(k){
+    sessionStorage.setItem("nyc.key",k);
+    u.searchParams.delete("key");
+    history.replaceState({edit:true},"",u.pathname+u.search+u.hash);   /* state remembers "editor" across a reload */
+  }
+}catch(e){}})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>7 Days Till 2027 — draft 2</title>
 <meta name="claude:search" content="A seven-day countdown to New Year 2027 seen through an arched window with blue-grey curtains and a sill. Each day from 25 December holds a photo, a handwritten note and a song behind shutters that swing open. The sky runs from blue daylight to midnight, and on 1 January a tap sends the window rushing past you into fireworks that form 2027. A personal holiday greeting, like a digital advent calendar or a shareable countdown page.">
@@ -57,6 +70,12 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
     .iconbtn[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
     </style>
     <div id="topbar">
+      <button type="button" class="iconbtn" id="backBtn" aria-label="All countdowns">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button type="button" class="iconbtn" id="linkBtn" aria-label="Copy the link to send">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></svg>
+      </button>
       <button type="button" class="iconbtn" id="eyeToggle" aria-pressed="false" aria-label="Preview as the receiver">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
@@ -218,18 +237,43 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
   </div>
 
   <style>
-  #waiting{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
+  #waiting,#notice{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
   gap:12px;padding:40px 32px;text-align:center;background:linear-gradient(180deg,#223A57,#3E5C7E 56%,#8FA9BF)}
-  #waiting.on{display:flex}
-  #waiting h2{margin:0;font-family:Grandstander,sans-serif;font-weight:800;font-size:34px;line-height:1.1;color:#FFF6E9}
-  #waiting .scr{margin:0;font-family:Parisienne,cursive;font-size:30px;color:#FFC2DB}
-  #waiting p.sub{margin:6px 0 0;font-size:13px;font-weight:600;line-height:1.5;color:#CFDDEA;max-width:260px}
+  #waiting.on,#notice.on{display:flex}
+  #waiting h2,#notice h2{margin:0;font-family:Grandstander,sans-serif;font-weight:800;font-size:34px;line-height:1.1;color:#FFF6E9}
+  #waiting .scr,#notice .scr{margin:0;font-family:Parisienne,cursive;font-size:30px;color:#FFC2DB}
+  #waiting p.sub,#notice p.sub{margin:6px 0 0;font-size:13px;font-weight:600;line-height:1.5;color:#CFDDEA;max-width:260px}
   </style>
+  <div id="notice" role="status"><h2 id="noticeH"></h2><p class="scr" id="noticeS"></p><p class="sub" id="noticeP"></p></div>
   <div id="waiting" role="status">
     <h2>Your window</h2>
     <p class="scr">opens on 25 December</p>
     <p class="sub">Seven days, seven windows, and something waiting behind each one. Come back on Christmas Day.</p>
   </div>
+
+  <style>
+  #dash{position:fixed;inset:0;z-index:80;display:none;overflow-y:auto;padding:44px 22px 60px;
+  background:linear-gradient(180deg,#223A57,#3E5C7E 56%,#8FA9BF);color:#FFF6E9}
+  #dash.on{display:block}
+  #dash .inner{max-width:430px;margin:0 auto}
+  #dash h2{margin:0;font-family:Grandstander,sans-serif;font-weight:800;font-size:30px}
+  #dash .scr{margin:0 0 18px;font-family:Parisienne,cursive;font-size:26px;color:#FFC2DB}
+  #newcard{width:100%;padding:14px;border-radius:14px;border:0;font-size:15px;font-weight:700;background:#FFF6E9;color:#14203A;margin-bottom:16px}
+  #dashmsg{margin:10px 0;font-size:13px;font-weight:600;color:#CFDDEA}
+  .crow{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;margin-bottom:9px;border-radius:14px;
+  border:1px solid rgba(255,246,233,.22);background:rgba(255,255,255,.1);color:#FFF6E9;text-align:left}
+  .crow:hover{background:rgba(255,255,255,.18)}
+  .crow .main{flex:1 1 auto;min-width:0;background:none;border:0;padding:0;color:inherit;text-align:left}
+  .crow .nm{display:block;font-family:Grandstander,sans-serif;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .crow .mt{display:block;margin-top:2px;font-size:12px;font-weight:600;color:#CFDDEA}
+  .crow .cp{flex:0 0 auto;padding:7px 10px;border-radius:9px;border:1px solid rgba(255,246,233,.3);background:transparent;color:#FFF6E9;font-size:12px;font-weight:700}
+  </style>
+  <div id="dash"><div class="inner">
+    <h2>Your countdowns</h2><p class="scr">seven days at a time</p>
+    <button type="button" id="newcard">+ New countdown</button>
+    <p id="dashmsg" role="status"></p>
+    <div id="cardlist"></div>
+  </div></div>
 
   <style>
   #dev{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 12px calc(8px + env(safe-area-inset-bottom));
@@ -274,10 +318,12 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
   </style>
   <div id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">Day 7 &middot; 25 Dec 2026</h2>
-    <p class="lede">Fill in as much or as little as you like &mdash; saved in this browser only.</p>
+    <p class="lede">Fill in as much or as little as you like. Pressing save publishes it to this card.</p>
+    <label for="nameIn">Countdown name</label>
+    <input id="nameIn" type="text" maxlength="80" placeholder="Who is this one for?">
     <label for="photoIn">Photo</label>
     <label class="filebtn" for="photoIn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M3 17l5-4 4 3 3-2 6 4"/></svg>Choose a photo</label>
-    <input id="photoIn" type="file" accept="image/*" class="sr">
+    <input id="photoIn" type="file" accept="image/jpeg,image/png,image/webp,image/*" class="sr">
     <div id="photostate" hidden>
       <img id="photothumb" alt="">
       <div style="flex:1 1 auto;min-width:0">
@@ -294,7 +340,7 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
     </div>
     <label for="urlIn">Spotify link</label>
     <input id="urlIn" type="text" placeholder="https://open.spotify.com/track/...">
-    <p id="quota">Storage is full &mdash; try a smaller photo, or clear a day.</p>
+    <p id="quota"></p>
     <div class="sheetfoot">
       <button type="button" class="pbtn" id="saveBtn">Save day 7</button>
       <button type="button" class="gbtn" id="clearBtn">Clear</button>
@@ -324,11 +370,35 @@ function pretty(iso){ var p=iso.split("-"); return (+p[2])+" "+MONTHS[+p[1]-1]+"
 function midnightOf(iso){ var p=iso.split("-"); return new Date(+p[0],+p[1]-1,+p[2],0,0,0,0).getTime(); }
 function unlocked(day){ return Date.now()>=midnightOf(day.d); }   /* the receiver's own clock */
 
-/* ---------- saved content (this browser only) ---------- */
-var KEY="nyc2027:v1", store={};
-try{ store=JSON.parse(localStorage.getItem(KEY)||"{}")||{}; }catch(e){ store={}; }
-function persist(){ try{ localStorage.setItem(KEY,JSON.stringify(store)); q.style.display="none"; return true; }
-  catch(e){ q.style.display="block"; return false; } }
+/* ---------- storage: Vercel Blob through /api ---------- */
+var ID_RE=/^[a-z0-9]{6,40}$/;
+var BLOB_CLIENT="https://esm.sh/@vercel/blob@2.9.0/client";
+var store={}, cardName="", CARD_ID="", viewer=false;
+function getKey(){ try{ return sessionStorage.getItem("nyc.key")||""; }catch(e){ return ""; } }
+function api(path,opts){
+  opts=opts||{}; var h=opts.headers||{};
+  if(opts.auth) h["x-edit-key"]=getKey();
+  if(opts.json){ h["content-type"]="application/json"; opts.body=JSON.stringify(opts.json); }
+  opts.headers=h; opts.cache="no-store";
+  return fetch(path,opts).then(function(r){
+    if(r.ok) return r.json();
+    var e=new Error("HTTP "+r.status); e.status=r.status; throw e;
+  });
+}
+function persist(){
+  return api("/api/save",{method:"POST",auth:true,json:{id:CARD_ID,data:{name:cardName,days:store}}});
+}
+function safeUrl(u,fallback){ return /^https?:\/\//i.test(u||"")?u:fallback; }
+/* photos are built as DOM nodes, never HTML strings, so a card's content can't inject markup */
+function setShot(box,src){
+  box.textContent="";
+  if(src&&/^(https:|blob:)/.test(src)){ var im=document.createElement("img"); im.alt=""; im.src=src; box.appendChild(im); }
+}
+function toast(msg){
+  saved.textContent=msg; saved.classList.add("show"); clearTimeout(saved._t);
+  saved._t=setTimeout(function(){ saved.classList.remove("show"); },1700);
+}
+function showErr(msg){ q.textContent=msg||""; q.style.display=msg?"block":"none"; }
 
 var el=function(id){return document.getElementById(id);};
 var stage=el("stage"),weather=el("weather"),deco=el("viewdeco"),room=el("room");
@@ -337,11 +407,12 @@ var songTitle=el("songtitle"),songMeta=el("songmeta"),songLink=el("song"),head=e
 var winBtn=el("windowbtn"),wrap=el("winwrap"),dots=el("dots"),devbtns=el("devbtns"),dev=el("dev");
 var sheet=el("sheet"),sheetTitle=el("sheetTitle"),q=el("quota"),saved=el("saved"),candle=el("candle");
 var noteIn=el("noteIn"),trackIn=el("trackIn"),artistIn=el("artistIn"),urlIn=el("urlIn");
-var photoIn=el("photoIn"),saveBtn=el("saveBtn"),clearBtn=el("clearBtn");
+var nameIn=el("nameIn"),photoIn=el("photoIn"),saveBtn=el("saveBtn"),clearBtn=el("clearBtn");
 var photostate=el("photostate"),photothumb=el("photothumb"),photosub=el("photosub"),photoRemove=el("photoRemove");
 var editToggle=el("editToggle"),eyeToggle=el("eyeToggle"),waiting=el("waiting"),lockText=el("locktext");
 var finalecard=el("finalecard"),fshot=el("fshot"),fnote=el("fnote"),numspace=el("numspace");
 
+function dropPending(){ if(pendingPhoto&&pendingPhoto.preview) URL.revokeObjectURL(pendingPhoto.preview); }
 var idx=0,open=false,editing=false,asThem=false,pendingPhoto=null,finale=false,broken=false;
 function cur(){ return finale?FINALE:DAYS[idx]; }
 function live(){ return asThem; }   /* receiver rules on */
@@ -385,7 +456,7 @@ function paintDeco(d){
 function pendingSrc(){
   var rec=store[String(cur().n)]||{};
   if(pendingPhoto===false) return null;
-  return pendingPhoto||rec.photo||null;
+  return pendingPhoto?pendingPhoto.preview:(rec.photo||null);
 }
 function paintPhotoState(fresh){
   var src=pendingSrc();
@@ -396,7 +467,7 @@ function paintPhotoState(fresh){
 /* the finale card mirrors the midnight day, so it refreshes after a save too */
 function paintFinaleCard(){
   var rec=store["0"]||{};
-  fshot.innerHTML=rec.photo?'<img alt="" src="'+rec.photo+'">':"";
+  setShot(fshot,rec.photo);
   fshot.parentNode.style.display=rec.photo?"block":"none";
   fnote.textContent=rec.note||"Here's to all of it. See you on the other side.";
 }
@@ -406,16 +477,16 @@ function paintContent(){
   else{ bignum.textContent=d.n===1?"1 day":d.n+" days"; script.textContent="till 2027"; }
   datel.textContent=pretty(d.d);
   note.textContent=rec.note||(finale?"Here's to all of it. See you on the other side.":"[YOUR NOTE FOR DAY "+d.n+"]");
-  shot.innerHTML=rec.photo?'<img alt="" src="'+rec.photo+'">':"";
+  setShot(shot,rec.photo);
   panel.classList.toggle("nophoto",!rec.photo);
   songTitle.textContent=rec.track?rec.track:(finale?"Song for midnight":"Song of the day");
   songMeta.textContent=rec.track?(rec.artist||"[ARTIST]"):"[TRACK] · [ARTIST]";
-  songLink.href=rec.url||"https://open.spotify.com";
+  songLink.href=safeUrl(rec.url,"https://open.spotify.com");
   sheetTitle.textContent=(finale?"Midnight":"Day "+d.n)+" · "+pretty(d.d);
   saveBtn.textContent=finale?"Save midnight":"Save day "+d.n;
   noteIn.value=rec.note||""; trackIn.value=rec.track||"";
   artistIn.value=rec.artist||""; urlIn.value=rec.url||"";
-  pendingPhoto=null;
+  dropPending(); pendingPhoto=null;
   paintPhotoState(false);
   if(finale&&broken) paintFinaleCard();
 }
@@ -535,7 +606,7 @@ eyeToggle.addEventListener("click",function(){
   render();
 });
 waiting.addEventListener("click",function(){
-  if(!asThem) return;
+  if(!asThem||viewer) return;
   asThem=false; eyeToggle.setAttribute("aria-pressed","false"); render();
 });
 editToggle.addEventListener("click",function(){
@@ -546,42 +617,61 @@ editToggle.addEventListener("click",function(){
 });
 photoIn.addEventListener("change",function(){
   var f=photoIn.files&&photoIn.files[0]; if(!f) return;
-  var fr=new FileReader();
-  fr.onload=function(){
-    var im=new Image();
-    im.onload=function(){
-      var max=900,w=im.width,h=im.height,s=Math.min(1,max/Math.max(w,h));
-      var c=document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s);
-      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-      pendingPhoto=c.toDataURL("image/jpeg",0.72);
-      shot.innerHTML='<img alt="" src="'+pendingPhoto+'">';
+  var url=URL.createObjectURL(f), im=new Image();
+  im.onload=function(){
+    var max=900,w=im.width,h=im.height,sc=Math.min(1,max/Math.max(w,h));
+    var c=document.createElement("canvas"); c.width=Math.round(w*sc); c.height=Math.round(h*sc);
+    var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height);   /* png transparency -> white */
+    g.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob(function(blob){
+      if(!blob){ showErr("That photo couldn't be read."); return; }
+      showErr(""); dropPending();
+      pendingPhoto={blob:blob,preview:URL.createObjectURL(blob)};
+      setShot(shot,pendingPhoto.preview);
       panel.classList.remove("nophoto");
       paintPhotoState(true);
-      photoIn.value="";          /* so picking the same file again still fires */
-    };
-    im.src=fr.result;
+    },"image/jpeg",0.72);
   };
-  fr.readAsDataURL(f);
+  im.onerror=function(){ URL.revokeObjectURL(url); showErr("That file isn't an image this browser can open."); };
+  im.src=url;
+  photoIn.value="";          /* so picking the same file again still fires */
 });
 function closeEditor(){ editing=false; editToggle.setAttribute("aria-pressed","false"); sheet.classList.remove("up"); }
 photoRemove.addEventListener("click",function(){
-  pendingPhoto=false;
-  shot.innerHTML=""; panel.classList.add("nophoto");
+  dropPending(); pendingPhoto=false;
+  setShot(shot,null); panel.classList.add("nophoto");
   paintPhotoState(false);
 });
-saveBtn.addEventListener("click",function(){
-  var k=String(cur().n),rec=store[k]||{};
-  if(pendingPhoto===false) delete rec.photo;
-  else if(pendingPhoto) rec.photo=pendingPhoto;
-  rec.note=noteIn.value.trim(); rec.track=trackIn.value.trim();
-  rec.artist=artistIn.value.trim(); rec.url=urlIn.value.trim();
-  store[k]=rec;
-  if(!persist()) return;
-  paintContent(); closeEditor(); setOpen(true);
-  saved.classList.add("show"); clearTimeout(saved._t);
-  saved._t=setTimeout(function(){ saved.classList.remove("show"); },1500);
+saveBtn.addEventListener("click",async function(){
+  var k=String(cur().n),next=Object.assign({},store[k]||{}),label=saveBtn.textContent;
+  saveBtn.disabled=true; saveBtn.textContent="Saving\u2026"; showErr("");
+  try{
+    if(pendingPhoto===false) delete next.photo;
+    else if(pendingPhoto){
+      var mod=await import(BLOB_CLIENT);
+      var up=await mod.upload("cards/"+CARD_ID+"/day-"+k+".jpg",pendingPhoto.blob,{
+        access:"public", handleUploadUrl:"/api/upload", clientPayload:getKey(), contentType:"image/jpeg"});
+      next.photo=up.url;
+    }
+    next.note=noteIn.value.trim(); next.track=trackIn.value.trim();
+    next.artist=artistIn.value.trim(); next.url=urlIn.value.trim();
+    var prev=store[k],prevName=cardName;
+    store[k]=next; cardName=nameIn.value.trim();
+    try{ await persist(); }catch(err){ if(prev) store[k]=prev; else delete store[k]; cardName=prevName; throw err; }
+    dropPending(); pendingPhoto=null;
+    paintContent(); closeEditor(); setOpen(true); toast("Saved");
+  }catch(err){
+    showErr(err&&(err.status===401||/unauthor/i.test(err.message))
+      ?"That key wasn't accepted. Reopen the editor link with ?key=\u2026"
+      :"Couldn't save \u2014 check your connection and try again.");
+  }finally{ saveBtn.disabled=false; saveBtn.textContent=label; }
 });
-clearBtn.addEventListener("click",function(){ delete store[String(cur().n)]; persist(); paintContent(); });
+clearBtn.addEventListener("click",function(){
+  var k=String(cur().n),prev=store[k]; delete store[k];
+  persist().then(function(){ paintContent(); toast("Cleared"); })
+    .catch(function(){ if(prev) store[k]=prev; showErr("Couldn't clear \u2014 try again."); });
+});
 
 /* ---------- fireworks that settle into 2027 ---------- */
 var fw=el("fw"),fctx=fw.getContext("2d"),parts=[],raf=0,t0=0,targets=null,running=false;
@@ -662,7 +752,105 @@ stage.addEventListener("click",function(e){
 window.addEventListener("resize",function(){ if(running){ sizeFw(); targets=null; } });
 
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ targets=null; });
-render();
+
+/* ---------- routing ----------
+   /?key=K            -> dashboard      (key already moved to sessionStorage by the head script)
+   /?card=ID&key=K    -> editor
+   /?card=ID          -> viewer, with date locking */
+var notice=el("notice"),dash=el("dash"),cardlist=el("cardlist"),dashmsg=el("dashmsg");
+function say(h,s,p){ el("noticeH").textContent=h; el("noticeS").textContent=s; el("noticeP").textContent=p||""; notice.classList.add("on"); }
+function mintId(){
+  var a=new Uint8Array(10),o="",c="abcdefghijklmnopqrstuvwxyz0123456789"; crypto.getRandomValues(a);
+  for(var i=0;i<a.length;i++) o+=c[a[i]%36];
+  return o;
+}
+function viewerLink(id){ return location.origin+"/?card="+id; }
+function copyLink(id){
+  var u=viewerLink(id);
+  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ toast("Link copied"); },
+    function(){ window.prompt("Copy this link",u); });
+}
+function applyCard(d){
+  store=(d&&d.days&&typeof d.days==="object")?d.days:{};
+  cardName=(d&&typeof d.name==="string")?d.name:"";
+  nameIn.value=cardName;
+}
+function whenToStart(){
+  if(Date.now()>=midnightOf(FINALE.d)){ finale=true; }
+  else{ var t=todayIndex(); finale=false; idx=t<0?0:t; }
+}
+function startViewer(id){
+  viewer=true; asThem=true; say("Opening your window","one moment");
+  fetch("/api/card?id="+encodeURIComponent(id)).then(function(r){
+    if(r.status===404){ var e=new Error("nf"); e.nf=true; throw e; }
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(d){
+    applyCard(d); whenToStart(); render(); notice.classList.remove("on");
+  }).catch(function(e){
+    if(e.nf) say("No window here","this link doesn't open anything","Check that it was copied in full, or ask whoever sent it.");
+    else say("Couldn't open it","please try again","The connection dropped. Reload the page in a moment.");
+  });
+}
+function startEditor(id){
+  viewer=false; asThem=false; editing=false; dash.classList.remove("on");
+  say("Opening the editor","one moment");
+  /* /api/cards doubles as a key check, so a wrong key fails here and not after you've typed everything */
+  api("/api/cards",{auth:true}).then(function(){
+    return fetch("/api/card?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){
+      if(r.status===404) return null;
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return r.json();
+    });
+  }).then(function(d){
+    applyCard(d); finale=false; idx=Math.max(0,todayIndex()); render(); notice.classList.remove("on");
+  }).catch(badKey);
+}
+function badKey(e){
+  if(e&&e.status===401){ try{ sessionStorage.removeItem("nyc.key"); }catch(x){}
+    say("That key didn't work","check the link","Open the editor link again with the right ?key=");
+  } else say("Couldn't load","please try again","The connection dropped. Reload the page in a moment.");
+}
+function goCard(id){
+  history.pushState({edit:true},"","/?card="+id);
+  CARD_ID=id; startEditor(id);
+}
+function showDashboard(){
+  viewer=false; notice.classList.remove("on"); dash.classList.add("on");
+  dashmsg.textContent="Loading\u2026"; cardlist.textContent="";
+  api("/api/cards",{auth:true}).then(function(r){
+    dashmsg.textContent=r.cards.length?"":"Nothing yet. Start your first countdown above.";
+    r.cards.forEach(function(c){
+      var row=document.createElement("div"); row.className="crow";
+      var main=document.createElement("button"); main.type="button"; main.className="main";
+      var nm=document.createElement("span"); nm.className="nm"; nm.textContent=c.name||"Untitled countdown";
+      var mt=document.createElement("span"); mt.className="mt";
+      mt.textContent="Edited "+new Date(c.lastModified).toLocaleString([], {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" \u00b7 "+c.id;
+      main.appendChild(nm); main.appendChild(mt);
+      main.addEventListener("click",function(){ goCard(c.id); });
+      var cp=document.createElement("button"); cp.type="button"; cp.className="cp"; cp.textContent="Copy link";
+      cp.addEventListener("click",function(){ copyLink(c.id); });
+      row.appendChild(main); row.appendChild(cp); cardlist.appendChild(row);
+    });
+  }).catch(function(e){ dash.classList.remove("on"); badKey(e); });
+}
+el("newcard").addEventListener("click",function(){ goCard(mintId()); });
+el("backBtn").addEventListener("click",function(){ history.pushState({edit:true},"","/"); CARD_ID=""; showDashboard(); });
+el("linkBtn").addEventListener("click",function(){ copyLink(CARD_ID); });
+window.addEventListener("popstate",function(){ location.reload(); });
+
+(function boot(){
+  var id=new URLSearchParams(location.search).get("card")||"";
+  var edit=!!getKey()&&!!(history.state&&history.state.edit);
+  if(id&&!ID_RE.test(id)){ say("No window here","that link looks wrong","Check that it was copied in full."); return; }
+  if(!id){
+    if(edit) showDashboard();
+    else say("No window here","this link is missing something","Ask whoever sent it for the full link.");
+    return;
+  }
+  CARD_ID=id;
+  if(edit) startEditor(id); else startViewer(id);
+})();
 })();
 </script>
 </body>
