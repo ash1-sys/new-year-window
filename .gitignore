@@ -1,0 +1,12 @@
+# Local environment files — these hold live credentials
+.env
+.env.local
+.env*.local
+.vercel
+
+# Dependencies
+node_modules/
+
+# OS noise
+.DS_Store
+Thumbs.db
