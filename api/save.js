@@ -34,6 +34,9 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Bad request' });
   }
   try {
+    /* A filtered (locked) copy must never be saved back over the real card. */
+    const sent = body.data.days && typeof body.data.days === 'object' ? Object.values(body.data.days) : [];
+    if (sent.some((r) => r && r.locked)) return res.status(400).json({ error: 'Bad request' });
     const card = clean(body.data);
     await put(`cards/${body.id}/card.json`, JSON.stringify(card), {
       access: 'public',

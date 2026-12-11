@@ -3,18 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<script>
-/* Hardening: a key in the query string is moved into sessionStorage and stripped from the address bar
-   before anything else loads, so it never lands in history or leaks through a referrer header. */
-(function(){try{
-  var u=new URL(location.href),k=u.searchParams.get("key");
-  if(k){
-    sessionStorage.setItem("nyc.key",k);
-    u.searchParams.delete("key");
-    history.replaceState({edit:true},"",u.pathname+u.search+u.hash);   /* state remembers "editor" across a reload */
-  }
-}catch(e){}})();
-</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>7 Days Till 2027 — draft 2</title>
 <meta name="claude:search" content="A seven-day countdown to New Year 2027 seen through an arched window with blue-grey curtains and a sill. Each day from 25 December holds a photo, a handwritten note and a song behind shutters that swing open. The sky runs from blue daylight to midnight, and on 1 January a tap sends the window rushing past you into fireworks that form 2027. A personal holiday greeting, like a digital advent calendar or a shareable countdown page.">
@@ -252,6 +240,36 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
   </div>
 
   <style>
+  #gate{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 24px;text-align:center;overflow-y:auto;background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 52%,var(--sky3) 100%)}
+  #gate.on{display:flex}
+  #gate h2{margin:0;font-family:Grandstander,sans-serif;font-weight:800;font-size:34px;line-height:1.1;color:var(--ink)}
+  #gate .scr{margin:2px 0 22px;font-family:Parisienne,cursive;font-size:28px;color:var(--accent)}
+  #gateform{width:100%;max-width:320px}
+  #gate .field{position:relative}
+  #gatekey{width:100%;height:48px;padding:0 64px 0 14px;border-radius:14px;border:1px solid #B5CADB;background:rgba(255,255,255,.92);
+  font-family:inherit;font-size:16px;font-weight:600;color:var(--ink)}
+  #gatekey:focus{outline:2px solid var(--accent);outline-offset:1px}
+  #gatetoggle{position:absolute;right:2px;top:2px;min-width:56px;height:44px;padding:0 10px;border:0;border-radius:12px;background:transparent;
+  font-size:13px;font-weight:700;color:var(--soft)}
+  #gatego{width:100%;height:48px;margin-top:12px;border:0;border-radius:14px;font-size:16px;font-weight:700;background:var(--ink);color:#FFF6E9}
+  #gatego:disabled{opacity:.6}
+  #gateerr{min-height:20px;margin:10px 0 0;font-size:13px;font-weight:700;color:#8A1F3F}
+  </style>
+  <div id="gate" role="dialog" aria-labelledby="gateH">
+    <h2 id="gateH">7 Days Till 2027</h2><p class="scr">editor key</p>
+    <form id="gateform" autocomplete="off">
+      <div class="field">
+        <label class="sr" for="gatekey">Editor key</label>
+        <input id="gatekey" type="password" placeholder="Paste your key" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+        <button type="button" id="gatetoggle" aria-pressed="false" aria-label="Show key">Show</button>
+      </div>
+      <button type="submit" id="gatego">Unlock</button>
+      <p id="gateerr" role="alert"></p>
+    </form>
+  </div>
+
+  <style>
   #dash{position:fixed;inset:0;z-index:80;display:none;overflow-y:auto;padding:44px 22px 60px;
   background:linear-gradient(180deg,#223A57,#3E5C7E 56%,#8FA9BF);color:#FFF6E9}
   #dash.on{display:block}
@@ -262,6 +280,7 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
   #dashmsg{margin:10px 0;font-size:13px;font-weight:600;color:#CFDDEA}
   .crow{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;margin-bottom:9px;border-radius:14px;
   border:1px solid rgba(255,246,233,.22);background:rgba(255,255,255,.1);color:#FFF6E9;text-align:left}
+  #forgetBtn{width:100%;min-height:44px;margin-top:18px;border-radius:14px;border:1px solid rgba(255,246,233,.3);background:transparent;color:#CFDDEA;font-size:13px;font-weight:700}
   .crow:hover{background:rgba(255,255,255,.18)}
   .crow .main{flex:1 1 auto;min-width:0;background:none;border:0;padding:0;color:inherit;text-align:left}
   .crow .nm{display:block;font-family:Grandstander,sans-serif;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -273,6 +292,7 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
     <button type="button" id="newcard">+ New countdown</button>
     <p id="dashmsg" role="status"></p>
     <div id="cardlist"></div>
+    <button type="button" id="forgetBtn">Forget this device</button>
   </div></div>
 
   <style>
@@ -374,7 +394,9 @@ function unlocked(day){ return Date.now()>=midnightOf(day.d); }   /* the receive
 var ID_RE=/^[a-z0-9]{6,40}$/;
 var BLOB_CLIENT="https://esm.sh/@vercel/blob@2.9.0/client";
 var store={}, cardName="", CARD_ID="", viewer=false;
-function getKey(){ try{ return sessionStorage.getItem("nyc.key")||""; }catch(e){ return ""; } }
+function getKey(){ try{ return localStorage.getItem("nyc.key")||""; }catch(e){ return ""; } }
+function setKey(k){ try{ localStorage.setItem("nyc.key",k); }catch(e){} }
+function forgetKey(){ try{ localStorage.removeItem("nyc.key"); }catch(e){} }
 function api(path,opts){
   opts=opts||{}; var h=opts.headers||{};
   if(opts.auth) h["x-edit-key"]=getKey();
@@ -382,6 +404,8 @@ function api(path,opts){
   opts.headers=h; opts.cache="no-store";
   return fetch(path,opts).then(function(r){
     if(r.ok) return r.json();
+    /* a rejected key (rotated, or never right) is dropped and the gate comes back */
+    if(r.status===401&&opts.auth) lockOut();
     var e=new Error("HTTP "+r.status); e.status=r.status; throw e;
   });
 }
@@ -662,8 +686,10 @@ saveBtn.addEventListener("click",async function(){
     dropPending(); pendingPhoto=null;
     paintContent(); closeEditor(); setOpen(true); toast("Saved");
   }catch(err){
-    showErr(err&&(err.status===401||/unauthor/i.test(err.message))
-      ?"That key wasn't accepted. Reopen the editor link with ?key=\u2026"
+    var rejected=err&&(err.status===401||/unauthor/i.test(err.message));
+    if(rejected&&getKey()) lockOut();
+    showErr(rejected
+      ?"That key isn't right any more. Unlock again to keep editing."
       :"Couldn't save \u2014 check your connection and try again.");
   }finally{ saveBtn.disabled=false; saveBtn.textContent=label; }
 });
@@ -754,9 +780,8 @@ window.addEventListener("resize",function(){ if(running){ sizeFw(); targets=null
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ targets=null; });
 
 /* ---------- routing ----------
-   /?key=K            -> dashboard      (key already moved to sessionStorage by the head script)
-   /?card=ID&key=K    -> editor
-   /?card=ID          -> viewer, with date locking */
+   /                  -> dashboard, behind the key gate
+   /?card=ID          -> viewer, with date locking; editor if opened from the dashboard (history state) */
 var notice=el("notice"),dash=el("dash"),cardlist=el("cardlist"),dashmsg=el("dashmsg");
 function say(h,s,p){ el("noticeH").textContent=h; el("noticeS").textContent=s; el("noticeP").textContent=p||""; notice.classList.add("on"); }
 function mintId(){
@@ -779,14 +804,26 @@ function whenToStart(){
   if(Date.now()>=midnightOf(FINALE.d)){ finale=true; }
   else{ var t=todayIndex(); finale=false; idx=t<0?0:t; }
 }
+/* The server withholds a day until it releases. If this page was already open then, pick the content up
+   once the local clock says the day is open (the server filters by the same local calendar date). */
+/* UTC minus local, in minutes (UTC+5:30 sends -330). Only the offset is sent; the server keeps the clock. */
+function TZ(){ return "&tz="+new Date().getTimezoneOffset(); }
+function watchReleases(id){
+  setInterval(function(){
+    var due=DAYS.concat([FINALE]).some(function(d){ var r=store[String(d.n)]; return r&&r.locked&&unlocked(d); });
+    if(!due) return;
+    fetch("/api/card?id="+encodeURIComponent(id)+TZ(),{cache:"no-store"}).then(function(r){ return r.ok?r.json():null; })
+      .then(function(d){ if(d){ applyCard(d); paintContent(); } }).catch(function(){});
+  },30000);
+}
 function startViewer(id){
   viewer=true; asThem=true; say("Opening your window","one moment");
-  fetch("/api/card?id="+encodeURIComponent(id)).then(function(r){
+  fetch("/api/card?id="+encodeURIComponent(id)+TZ()).then(function(r){
     if(r.status===404){ var e=new Error("nf"); e.nf=true; throw e; }
     if(!r.ok) throw new Error("HTTP "+r.status);
     return r.json();
   }).then(function(d){
-    applyCard(d); whenToStart(); render(); notice.classList.remove("on");
+    applyCard(d); whenToStart(); render(); notice.classList.remove("on"); watchReleases(id);
   }).catch(function(e){
     if(e.nf) say("No window here","this link doesn't open anything","Check that it was copied in full, or ask whoever sent it.");
     else say("Couldn't open it","please try again","The connection dropped. Reload the page in a moment.");
@@ -797,19 +834,19 @@ function startEditor(id){
   say("Opening the editor","one moment");
   /* /api/cards doubles as a key check, so a wrong key fails here and not after you've typed everything */
   api("/api/cards",{auth:true}).then(function(){
-    return fetch("/api/card?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){
+    /* the key makes the server return every day, unfiltered; auth=1 keeps it out of the public cache entry */
+    return fetch("/api/card?id="+encodeURIComponent(id)+"&auth=1",{cache:"no-store",headers:{"x-edit-key":getKey()}}).then(function(r){
       if(r.status===404) return null;
       if(!r.ok) throw new Error("HTTP "+r.status);
       return r.json();
     });
   }).then(function(d){
-    applyCard(d); finale=false; idx=Math.max(0,todayIndex()); render(); notice.classList.remove("on");
+    applyCard(d); finale=false; idx=Math.max(0,todayIndex()); render(); notice.classList.remove("on"); editorLoaded=true;
   }).catch(badKey);
 }
 function badKey(e){
-  if(e&&e.status===401){ try{ sessionStorage.removeItem("nyc.key"); }catch(x){}
-    say("That key didn't work","check the link","Open the editor link again with the right ?key=");
-  } else say("Couldn't load","please try again","The connection dropped. Reload the page in a moment.");
+  if(e&&e.status===401) return;   /* api() has already cleared the key and shown the gate */
+  say("Couldn't load","please try again","The connection dropped. Reload the page in a moment.");
 }
 function goCard(id){
   history.pushState({edit:true},"","/?card="+id);
@@ -839,17 +876,45 @@ el("backBtn").addEventListener("click",function(){ history.pushState({edit:true}
 el("linkBtn").addEventListener("click",function(){ copyLink(CARD_ID); });
 window.addEventListener("popstate",function(){ location.reload(); });
 
+/* ---------- key gate ---------- */
+var gate=el("gate"),gatekey=el("gatekey"),gateerr=el("gateerr"),gatego=el("gatego"),gatetoggle=el("gatetoggle"),editorLoaded=false;
+function showGate(msg){
+  dash.classList.remove("on"); notice.classList.remove("on");
+  gatekey.value=""; gateerr.textContent=msg||"";
+  gatekey.type="password"; gatetoggle.textContent="Show"; gatetoggle.setAttribute("aria-pressed","false"); gatetoggle.setAttribute("aria-label","Show key");
+  gate.classList.add("on");
+}
+function lockOut(){ forgetKey(); showGate(); }
+gatetoggle.addEventListener("click",function(){
+  var show=gatekey.type==="password";
+  gatekey.type=show?"text":"password";
+  gatetoggle.textContent=show?"Hide":"Show"; gatetoggle.setAttribute("aria-pressed",show?"true":"false");
+  gatetoggle.setAttribute("aria-label",show?"Hide key":"Show key");
+  gatekey.focus();
+});
+el("gateform").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var k=gatekey.value.trim(); if(!k){ gateerr.textContent="Enter your key."; return; }
+  gatego.disabled=true; gateerr.textContent="";
+  fetch("/api/cards",{cache:"no-store",headers:{"x-edit-key":k}}).then(function(r){
+    if(r.status===401){ gateerr.textContent="That key isn't right"; gatekey.select(); return; }
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    setKey(k); gatekey.value=""; gate.classList.remove("on");
+    if(!CARD_ID) showDashboard(); else if(!editorLoaded) startEditor(CARD_ID);
+  }).catch(function(){ gateerr.textContent="Couldn't check the key. Try again."; })
+    .then(function(){ gatego.disabled=false; });
+});
+el("forgetBtn").addEventListener("click",function(){ lockOut(); });
+
 (function boot(){
   var id=new URLSearchParams(location.search).get("card")||"";
-  var edit=!!getKey()&&!!(history.state&&history.state.edit);
+  var edit=!!(history.state&&history.state.edit);
   if(id&&!ID_RE.test(id)){ say("No window here","that link looks wrong","Check that it was copied in full."); return; }
-  if(!id){
-    if(edit) showDashboard();
-    else say("No window here","this link is missing something","Ask whoever sent it for the full link.");
-    return;
-  }
+  if(!id){ if(getKey()) showDashboard(); else showGate(); return; }
   CARD_ID=id;
-  if(edit) startEditor(id); else startViewer(id);
+  if(!edit) startViewer(id);
+  else if(getKey()) startEditor(id);
+  else showGate();
 })();
 })();
 </script>
