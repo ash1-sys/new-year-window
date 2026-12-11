@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7 Days Till 2027 — draft 2</title>
+<meta name="claude:search" content="A seven-day countdown to New Year 2027 seen through an arched window with blue-grey curtains and a sill. Each day from 25 December holds a photo, a handwritten note and a song behind shutters that swing open. The sky runs from blue daylight to midnight, and on 1 January a tap sends the window rushing past you into fireworks that form 2027. A personal holiday greeting, like a digital advent calendar or a shareable countdown page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Parisienne&family=Grandstander:wght@500;600;700;800&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* Sky fills the page; the room is a thin frame around it (curtains, sill, corner vignette).
+   Type: Grandstander numbers, Parisienne script, Quicksand UI. Script writes the day's tokens. */
+:root{--sky1:#58B4EA;--sky2:#9BD7F4;--sky3:#E9F3DD;--view1:#79C9F2;--view2:#C2E6F8;--view3:#EDF6E6;
+--ink:#16304C;--soft:#2B4C6B;--accent:#6E1E48;--frame:#FBFDFF;--sill:#BCCDDC;--room:rgba(170,196,219,.5);
+--glass:rgba(228,241,250,.94);--bar:#D6E3EE}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--sky2);font-family:Quicksand,system-ui,sans-serif;color:var(--ink);
+-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button{font-family:inherit;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;min-height:100vh;width:100%;overflow-x:hidden;
+background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 52%,var(--sky3) 100%);transition:background 1.2s ease}
+#weather{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.cloud{position:absolute;background:#fff;border-radius:999px;opacity:.6;animation:drift linear infinite}
+@keyframes drift{from{transform:translateX(-34vw)}to{transform:translateX(134vw)}}
+.star{position:absolute;background:#FFF6E9;border-radius:50%;animation:twinkle ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.25;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+/* the room: slim sheer curtains at the edges and a soft corner vignette, so sky still dominates */
+#room{position:absolute;inset:0;pointer-events:none;transition:opacity 1.1s ease}
+#room .vig{position:absolute;inset:0;background:radial-gradient(128% 78% at 50% 44%,rgba(0,0,0,0) 56%,var(--room) 100%)}
+#room .cur{position:absolute;top:0;height:78%;width:16%;max-width:96px;opacity:.5;
+-webkit-mask-image:linear-gradient(180deg,#000 0 54%,transparent 100%);
+mask-image:linear-gradient(180deg,#000 0 54%,transparent 100%)}
+#room .cur.l{left:0;background:linear-gradient(90deg,rgba(255,255,255,.62) 0%,rgba(226,238,248,.22) 52%,rgba(255,255,255,0) 100%)}
+#room .cur.r{right:0;background:linear-gradient(270deg,rgba(255,255,255,.62) 0%,rgba(226,238,248,.22) 52%,rgba(255,255,255,0) 100%)}
+#shell{position:relative;width:100%;max-width:430px;margin:0 auto;min-height:100vh;
+padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px}
+</style>
+
+<div id="stage">
+  <div id="weather" aria-hidden="true"></div>
+  <div id="room" aria-hidden="true"><div class="vig"></div><div class="cur l"></div><div class="cur r"></div></div>
+  <canvas id="fw" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .8s ease"></canvas>
+
+  <div id="shell">
+
+    <style>
+    #topbar{position:absolute;top:12px;right:16px;display:flex;gap:8px;z-index:12}
+    .iconbtn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.55);
+    background:rgba(255,255,255,.32);display:grid;place-items:center;color:var(--ink);transition:background .2s,transform .2s}
+    .iconbtn:hover{background:rgba(255,255,255,.66);transform:translateY(-1px)}
+    .iconbtn[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
+    </style>
+    <div id="topbar">
+      <button type="button" class="iconbtn" id="eyeToggle" aria-pressed="false" aria-label="Preview as the receiver">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button type="button" class="iconbtn" id="editToggle" aria-pressed="false" aria-label="Edit this day">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+    </div>
+
+    <style>
+    #head{text-align:center;display:flex;flex-direction:column;align-items:center;transition:opacity .8s ease}
+    #bignum{margin:0;font-family:Grandstander,sans-serif;font-weight:800;font-size:50px;line-height:1;
+    letter-spacing:-.02em;color:var(--ink);transition:color .9s ease}
+    #script{margin:-3px 0 0;font-family:Parisienne,cursive;font-size:34px;line-height:1.15;color:var(--accent);transition:color .9s ease}
+    #datel{margin:7px 0 0;font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--soft)}
+    </style>
+    <header id="head">
+      <h1 id="bignum">7 days</h1>
+      <p id="script">till 2027</p>
+      <p id="datel">25 Dec 2026</p>
+    </header>
+
+    <style>
+    #winwrap{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;transition:opacity .6s ease}
+    #windowbtn{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;margin:0;display:block;
+    perspective:1000px}
+    .wframe{position:relative;width:272px;height:340px;border-radius:136px 136px 16px 16px;
+    background:var(--frame);padding:11px;box-shadow:0 20px 44px rgba(16,34,58,.36),0 2px 0 rgba(255,255,255,.8) inset;
+    transition:background .9s ease,transform 1.5s cubic-bezier(.5,0,.75,0),opacity 1.3s ease .2s}
+    .breaking .wframe{transform:scale(4.2);opacity:0}
+    .breaking #sill,.breaking #hint{opacity:0;transition:opacity .6s ease}
+    .wbore{position:absolute;inset:11px;border-radius:125px 125px 8px 8px;overflow:hidden;
+    background:linear-gradient(180deg,var(--view1) 0%,var(--view2) 62%,var(--view3) 100%);transition:background 1.2s ease}
+    .wbore::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    box-shadow:inset 0 15px 24px rgba(16,34,58,.32),inset 0 -6px 15px rgba(16,34,58,.18)}
+    #viewdeco{position:absolute;inset:0;pointer-events:none}
+    #panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:11px;padding:56px 16px 16px;opacity:0;transition:opacity .5s ease .34s}
+    .is-open #panel{opacity:1}
+    #panel.nophoto{padding:30px 18px}
+    #panel.nophoto .polaroid{display:none}
+    #panel.nophoto #note{font-size:29px;line-height:1.26;max-width:196px}
+    /* panelled shutters, after the Santorini reference */
+    .casement{position:absolute;top:0;height:100%;width:50%;transform-origin:left center;
+    transition:transform 1s cubic-bezier(.32,.86,.28,1),box-shadow 1s ease;
+    background:linear-gradient(104deg,#FFFFFF 0%,var(--glass) 42%,rgba(201,222,238,.96) 100%);
+    border:4px solid var(--frame);backface-visibility:hidden}
+    .cas-l{left:0;border-radius:125px 0 0 8px;box-shadow:5px 0 18px rgba(16,34,58,.24)}
+    .cas-r{right:0;transform-origin:right center;border-radius:0 125px 8px 0;box-shadow:-5px 0 18px rgba(16,34,58,.24)}
+    .is-open .cas-l{transform:rotateY(-84deg);box-shadow:16px 0 30px rgba(16,34,58,.38)}
+    .is-open .cas-r{transform:rotateY(84deg);box-shadow:-16px 0 30px rgba(16,34,58,.38)}
+    .pane{position:absolute;left:9px;right:9px;border:2px solid rgba(118,148,176,.34);
+    background:linear-gradient(140deg,rgba(255,255,255,.6),rgba(255,255,255,.1));box-shadow:inset 0 1px 3px rgba(255,255,255,.8)}
+    .sheen{position:absolute;inset:0;background:linear-gradient(128deg,rgba(255,255,255,.72) 0 15%,rgba(255,255,255,0) 33% 55%,rgba(255,255,255,.36) 66% 75%,rgba(255,255,255,0) 90%)}
+    .latch{position:absolute;top:50%;width:8px;height:24px;margin-top:-12px;border-radius:4px;
+    background:linear-gradient(180deg,#D7C597,#A68C59);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+    #sill{position:relative;width:316px;height:16px;margin-top:-3px;border-radius:3px 3px 8px 8px;
+    background:linear-gradient(180deg,var(--frame),var(--sill));box-shadow:0 9px 20px rgba(16,34,58,.34);transition:background .9s ease,opacity .6s}
+    #sillstuff{position:absolute;bottom:14px;left:0;right:0;display:flex;align-items:flex-end;justify-content:space-between;padding:0 14px}
+    #hint{margin:8px 0 0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);transition:opacity .4s}
+    .is-open #hint{opacity:0}
+    .polaroid{width:162px;background:#fff;padding:5px 5px 21px;border-radius:3px;
+    box-shadow:0 9px 20px rgba(16,34,58,.38);transform:rotate(-3deg) scale(.86);
+    transition:transform .75s cubic-bezier(.22,.9,.26,1) .26s}
+    .is-open .polaroid{transform:rotate(-3deg) scale(1)}
+    .polaroid .shot{width:100%;aspect-ratio:4/3;border-radius:2px;background:rgba(16,34,58,.1);
+    display:grid;place-items:center;font-size:10px;font-weight:700;color:#5C7691;overflow:hidden}
+    .polaroid .shot img{width:100%;height:100%;object-fit:cover;display:block}
+    #note{margin:0;font-family:Parisienne,cursive;font-size:21px;line-height:1.22;text-align:center;
+    color:var(--ink);max-width:194px;transition:font-size .3s ease}
+    /* locked day */
+    .locked .wbore{filter:saturate(.5) brightness(.82)}
+    #lockmsg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;padding:40px 18px;text-align:center;color:#FFF6E9;background:rgba(16,28,48,.5)}
+    .locked #lockmsg{display:flex}
+    #lockmsg p{margin:0;font-size:13px;font-weight:700;line-height:1.4}
+    </style>
+    <div id="winwrap">
+      <button type="button" id="windowbtn" aria-expanded="false" aria-label="Open today's window">
+        <div class="wframe" id="wframe">
+          <div class="wbore">
+            <div id="viewdeco"></div>
+            <div id="panel">
+              <div class="polaroid"><div class="shot" id="shot"></div></div>
+              <p id="note">Seven more sleeps and I'll see your face</p>
+            </div>
+            <div id="lockmsg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              <p id="locktext">Opens 25 Dec</p>
+            </div>
+            <div class="casement cas-l" aria-hidden="true">
+              <div class="pane" style="top:18px;height:86px;border-radius:56px 4px 4px 4px"></div>
+              <div class="pane" style="top:114px;height:102px;border-radius:4px"></div>
+              <div class="pane" style="top:226px;bottom:16px;border-radius:4px"></div>
+              <div class="sheen"></div><div class="latch" style="right:-5px"></div>
+            </div>
+            <div class="casement cas-r" aria-hidden="true">
+              <div class="pane" style="top:18px;height:86px;border-radius:4px 56px 4px 4px"></div>
+              <div class="pane" style="top:114px;height:102px;border-radius:4px"></div>
+              <div class="pane" style="top:226px;bottom:16px;border-radius:4px"></div>
+              <div class="sheen"></div><div class="latch" style="left:-5px"></div>
+            </div>
+          </div>
+        </div>
+      </button>
+      <div id="sill">
+        <div id="sillstuff" aria-hidden="true">
+          <svg width="28" height="36" viewBox="0 0 28 36" fill="none"><path d="M14 21c0-6-5-9-9-11 1 6 4 9 9 11Z" fill="#79B071"/><path d="M14 21c0-7 4-10 9-12-1 7-4 10-9 12Z" fill="#8FC585"/><path d="M14 22c0-5 1-9 2-12" stroke="#55814F" stroke-width="1.5" stroke-linecap="round"/><path d="M6 22h16l-2 11H8L6 22Z" fill="#9A7C6B"/><path d="M5 20h18v3H5z" fill="#B08E79"/></svg>
+          <svg id="candle" width="20" height="34" viewBox="0 0 20 34" fill="none" style="opacity:0;transition:opacity .9s ease"><ellipse cx="10" cy="8" rx="9" ry="11" fill="#FFBE5C" opacity=".3"/><path d="M10 3c2.3 2.5 3.4 4.2 3.4 5.7a3.4 3.4 0 0 1-6.8 0C6.6 7.2 7.7 5.5 10 3Z" fill="#FFD98A"/><rect x="5" y="14" width="10" height="17" rx="2" fill="#F2EBDD"/><rect x="5" y="14" width="4" height="17" rx="2" fill="#FFFBF0"/></svg>
+        </div>
+      </div>
+      <p id="hint">Tap to open</p>
+    </div>
+
+    <style>
+    /* midnight only: the numerals get their own reserved band, then the photo and note sit under it in flow */
+    #numspace{width:100%;height:150px;flex:0 0 auto}
+    #numspace[hidden]{display:none}
+    #finalecard{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;
+    opacity:0;transform:translateY(14px);transition:opacity 1s ease,transform 1s cubic-bezier(.22,.9,.26,1)}
+    #finalecard[hidden]{display:none}
+    #finalecard.show{opacity:1;transform:translateY(0)}
+    #finalecard .polaroid{width:174px;transform:rotate(-3deg) scale(1);box-shadow:0 12px 30px rgba(0,0,0,.62)}
+    #fnote{margin:0;font-family:Parisienne,cursive;font-size:24px;line-height:1.26;text-align:center;
+    color:#FFF6E9;max-width:252px;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+    </style>
+    <div id="numspace" hidden aria-hidden="true"></div>
+    <div id="finalecard" hidden aria-live="polite">
+      <div class="polaroid"><div class="shot" id="fshot"></div></div>
+      <p id="fnote"></p>
+    </div>
+
+    <style>
+    #song{width:100%;display:flex;align-items:center;gap:12px;padding:10px 13px;border-radius:18px;
+    background:rgba(255,255,255,.52);border:1px solid rgba(16,34,58,.14);text-decoration:none;color:inherit;
+    transition:background .2s,transform .2s,opacity .6s}
+    #song:hover{background:rgba(255,255,255,.78);transform:translateY(-2px)}
+    #songart{width:42px;height:42px;flex:0 0 auto;border-radius:9px;background:rgba(16,34,58,.1);
+    display:grid;place-items:center;color:var(--soft)}
+    #songtitle{margin:0;font-family:Grandstander,sans-serif;font-size:13px;font-weight:700;color:var(--ink)}
+    #songmeta{margin:2px 0 0;font-size:12px;font-weight:600;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #dots{display:flex;align-items:center;gap:9px;transition:opacity .6s}
+    .dot{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:rgba(16,34,58,.3);transition:transform .2s,background .3s}
+    .dot:hover{transform:scale(1.5)}
+    .dot[aria-current=true]{width:13px;height:13px;background:var(--accent)}
+    .dot.lock{background:transparent;box-shadow:inset 0 0 0 2px rgba(16,34,58,.26)}
+    /* stays put on every day, and through the midnight sequence */
+    #fromline{margin:24px 0 0;text-align:center;font-size:10px;font-weight:700;letter-spacing:.17em;
+    text-transform:uppercase;color:var(--soft);transition:color .9s ease}
+    </style>
+    <a id="song" href="https://open.spotify.com" target="_blank" rel="noopener">
+      <div id="songart"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor"/></svg></div>
+      <div style="flex:1 1 auto;min-width:0">
+        <p id="songtitle">Song of the day</p>
+        <p id="songmeta">[TRACK] &middot; [ARTIST]</p>
+      </div>
+    </a>
+    <div id="dots" role="group" aria-label="Pick a day"></div>
+    <p id="fromline">A window from Aishwarya</p>
+  </div>
+
+  <style>
+  #waiting{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;padding:40px 32px;text-align:center;background:linear-gradient(180deg,#223A57,#3E5C7E 56%,#8FA9BF)}
+  #waiting.on{display:flex}
+  #waiting h2{margin:0;font-family:Grandstander,sans-serif;font-weight:800;font-size:34px;line-height:1.1;color:#FFF6E9}
+  #waiting .scr{margin:0;font-family:Parisienne,cursive;font-size:30px;color:#FFC2DB}
+  #waiting p.sub{margin:6px 0 0;font-size:13px;font-weight:600;line-height:1.5;color:#CFDDEA;max-width:260px}
+  </style>
+  <div id="waiting" role="status">
+    <h2>Your window</h2>
+    <p class="scr">opens on 25 December</p>
+    <p class="sub">Seven days, seven windows, and something waiting behind each one. Come back on Christmas Day.</p>
+  </div>
+
+  <style>
+  #dev{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(14,20,36,.92);display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap}
+  #dev p{margin:0 6px 0 0;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A8BCD2}
+  .dbtn{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,246,233,.28);background:transparent;color:#FFF6E9;font-size:12px;font-weight:700}
+  .dbtn[aria-current=true]{background:#FFF6E9;color:#14203A;border-color:#FFF6E9}
+  #saved{position:fixed;left:16px;top:16px;z-index:70;transform:translateY(-8px);padding:9px 16px;border-radius:999px;
+  background:rgba(16,24,44,.92);color:#FFF6E9;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+  #saved.show{opacity:1;transform:translateY(0)}
+  </style>
+  <div id="dev"><p>Preview</p><div id="devbtns" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"></div></div>
+  <div id="saved" role="status">Saved</div>
+
+  <style>
+  #sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:86vh;overflow-y:auto;background:#F7FAFC;
+  border-radius:22px 22px 0 0;box-shadow:0 -14px 40px rgba(16,34,58,.42);
+  padding:18px 20px calc(26px + env(safe-area-inset-bottom));transform:translateY(102%);
+  transition:transform .4s cubic-bezier(.22,.9,.26,1);color:#14203A}
+  #sheet.up{transform:translateY(0)}
+  #sheet h2{margin:0 0 2px;font-family:Grandstander,sans-serif;font-size:19px;font-weight:700}
+  #sheet .lede{margin:0 0 14px;font-size:12px;font-weight:600;color:#5C7391}
+  #sheet label{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#5C7391;margin:12px 0 5px}
+  #sheet input[type=text],#sheet textarea{width:100%;padding:10px 12px;border-radius:11px;border:1px solid #CFDCE7;
+  background:#fff;font-family:inherit;font-size:15px;font-weight:600;color:#14203A}
+  #sheet textarea{resize:vertical;min-height:70px;font-family:Parisienne,cursive;font-size:20px}
+  .filebtn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:11px;border:1px dashed #A9BED1;
+  background:#fff;font-size:13px;font-weight:700;color:#14203A}
+  #photostate{display:flex;align-items:center;gap:11px;margin-top:9px;padding:9px 11px;border-radius:12px;
+  background:#E8F4EC;border:1px solid #BBDFC9}
+  #photostate[hidden]{display:none}
+  #photothumb{width:46px;height:46px;flex:0 0 auto;border-radius:8px;object-fit:cover;background:#CFE4D8}
+  #photostate .ok{margin:0;font-size:13px;font-weight:700;color:#1E5B38}
+  #photostate .sub{margin:2px 0 0;font-size:11px;font-weight:600;color:#4A7A5E}
+  #photoRemove{padding:7px 11px;border-radius:9px;border:1px solid #BBDFC9;background:#fff;
+  font-size:12px;font-weight:700;color:#8A3030}
+  .row{display:flex;gap:10px}.row>div{flex:1 1 0;min-width:0}
+  .sheetfoot{display:flex;gap:9px;margin-top:18px}
+  .pbtn{flex:1 1 auto;padding:12px;border-radius:12px;border:0;font-size:14px;font-weight:700;background:#14203A;color:#FFF6E9}
+  .gbtn{padding:12px 14px;border-radius:12px;border:1px solid #CFDCE7;background:#fff;font-size:14px;font-weight:700;color:#8A3030}
+  #quota{margin:10px 0 0;font-size:12px;font-weight:600;color:#8A3030;display:none}
+  </style>
+  <div id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Day 7 &middot; 25 Dec 2026</h2>
+    <p class="lede">Fill in as much or as little as you like &mdash; saved in this browser only.</p>
+    <label for="photoIn">Photo</label>
+    <label class="filebtn" for="photoIn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M3 17l5-4 4 3 3-2 6 4"/></svg>Choose a photo</label>
+    <input id="photoIn" type="file" accept="image/*" class="sr">
+    <div id="photostate" hidden>
+      <img id="photothumb" alt="">
+      <div style="flex:1 1 auto;min-width:0">
+        <p class="ok">Photo added</p>
+        <p class="sub" id="photosub">Ready to save</p>
+      </div>
+      <button type="button" id="photoRemove">Remove</button>
+    </div>
+    <label for="noteIn">Note</label>
+    <textarea id="noteIn" placeholder="Write something just for them"></textarea>
+    <div class="row">
+      <div><label for="trackIn">Track</label><input id="trackIn" type="text" placeholder="Song name"></div>
+      <div><label for="artistIn">Artist</label><input id="artistIn" type="text" placeholder="Artist"></div>
+    </div>
+    <label for="urlIn">Spotify link</label>
+    <input id="urlIn" type="text" placeholder="https://open.spotify.com/track/...">
+    <p id="quota">Storage is full &mdash; try a smaller photo, or clear a day.</p>
+    <div class="sheetfoot">
+      <button type="button" class="pbtn" id="saveBtn">Save day 7</button>
+      <button type="button" class="gbtn" id="clearBtn">Clear</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var RM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var HOVER=window.matchMedia&&window.matchMedia("(hover: hover)").matches;
+
+/* ---------- the seven days, with real dates and a blue-grey room that darkens ---------- */
+var DAYS=[
+ {n:7,d:"2026-12-25",sky:["#58B4EA","#9BD7F4","#E9F3DD"],view:["#79C9F2","#C2E6F8","#EDF6E6"],ink:"#16304C",soft:"#2B4C6B",accent:"#6E1E48",frame:"#FBFDFF",sill:"#BCCDDC",room:"rgba(150,182,210,.42)",glass:"rgba(228,241,250,.94)",clouds:3,stars:0,sun:1},
+ {n:6,d:"2026-12-26",sky:["#4BA2DE","#8CC9EC","#DFEDD6"],view:["#6ABCEE","#B6DFF5","#E6F2DE"],ink:"#16304C",soft:"#2B4C6B",accent:"#6E1E48",frame:"#FAFCFF",sill:"#B3C6D7",room:"rgba(132,168,200,.46)",glass:"rgba(228,241,250,.94)",clouds:2,stars:0,sun:1},
+ {n:5,d:"2026-12-27",sky:["#6FA3D4","#A8C4DF","#EAD2AE"],view:["#86B5DF","#C0D6EA","#F0DCBE"],ink:"#16304C",soft:"#2C4A66",accent:"#6E1E48",frame:"#F7FAFD",sill:"#A8BACB",room:"rgba(108,146,182,.5)",glass:"rgba(224,236,246,.92)",clouds:2,stars:0,sun:1},
+ {n:4,d:"2026-12-28",sky:["#2F4F86","#7C6E9E","#E3A070"],view:["#3E619B","#8E7FAD","#EFAF80"],ink:"#FFF6E9",soft:"#D7DFEA",accent:"#FFB3D1",frame:"#EEF3F9",sill:"#8A9BB0",room:"rgba(44,68,102,.56)",glass:"rgba(188,206,228,.9)",clouds:1,stars:4,sun:0},
+ {n:3,d:"2026-12-29",sky:["#27386B","#5C4A7B","#B5706E"],view:["#33477F","#6C588B","#C27F7C"],ink:"#FFF6E9",soft:"#CBD4E2",accent:"#FFB3D1",frame:"#E4EBF3",sill:"#6E7E95",room:"rgba(26,42,70,.62)",glass:"rgba(146,164,192,.86)",clouds:0,stars:10,sun:0},
+ {n:2,d:"2026-12-30",sky:["#1D2450","#3E3259","#6B4858"],view:["#273063","#4A3C69","#7A5466"],ink:"#FFF6E9",soft:"#BAC6D8",accent:"#FFB3D1",frame:"#D9E2EC",sill:"#55657C",room:"rgba(14,26,48,.68)",glass:"rgba(110,128,160,.82)",clouds:0,stars:17,sun:0},
+ {n:1,d:"2026-12-31",sky:["#121130","#241F45","#3A2B46"],view:["#1A1840","#2E2756","#45324F"],ink:"#FFF6E9",soft:"#AEBACC",accent:"#FFB3D1",frame:"#CFD9E5",sill:"#45556C",room:"rgba(8,16,34,.72)",glass:"rgba(88,104,136,.8)",clouds:0,stars:24,sun:0}
+];
+var FINALE={n:0,d:"2027-01-01",sky:["#0A0A1E","#16122F","#3E2A42"],view:["#120F2C","#241D46","#3A2A49"],ink:"#FFF6E9",soft:"#C0CCDE",accent:"#FFC95E",frame:"#CFD9E5",sill:"#45556C",room:"rgba(6,12,28,.74)",glass:"rgba(88,104,136,.8)",clouds:0,stars:30,sun:0};
+var MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function pretty(iso){ var p=iso.split("-"); return (+p[2])+" "+MONTHS[+p[1]-1]+" "+p[0]; }
+function midnightOf(iso){ var p=iso.split("-"); return new Date(+p[0],+p[1]-1,+p[2],0,0,0,0).getTime(); }
+function unlocked(day){ return Date.now()>=midnightOf(day.d); }   /* the receiver's own clock */
+
+/* ---------- saved content (this browser only) ---------- */
+var KEY="nyc2027:v1", store={};
+try{ store=JSON.parse(localStorage.getItem(KEY)||"{}")||{}; }catch(e){ store={}; }
+function persist(){ try{ localStorage.setItem(KEY,JSON.stringify(store)); q.style.display="none"; return true; }
+  catch(e){ q.style.display="block"; return false; } }
+
+var el=function(id){return document.getElementById(id);};
+var stage=el("stage"),weather=el("weather"),deco=el("viewdeco"),room=el("room");
+var bignum=el("bignum"),script=el("script"),datel=el("datel"),note=el("note"),shot=el("shot"),panel=el("panel");
+var songTitle=el("songtitle"),songMeta=el("songmeta"),songLink=el("song"),head=el("head"),songEl=el("song");
+var winBtn=el("windowbtn"),wrap=el("winwrap"),dots=el("dots"),devbtns=el("devbtns"),dev=el("dev");
+var sheet=el("sheet"),sheetTitle=el("sheetTitle"),q=el("quota"),saved=el("saved"),candle=el("candle");
+var noteIn=el("noteIn"),trackIn=el("trackIn"),artistIn=el("artistIn"),urlIn=el("urlIn");
+var photoIn=el("photoIn"),saveBtn=el("saveBtn"),clearBtn=el("clearBtn");
+var photostate=el("photostate"),photothumb=el("photothumb"),photosub=el("photosub"),photoRemove=el("photoRemove");
+var editToggle=el("editToggle"),eyeToggle=el("eyeToggle"),waiting=el("waiting"),lockText=el("locktext");
+var finalecard=el("finalecard"),fshot=el("fshot"),fnote=el("fnote"),numspace=el("numspace");
+
+var idx=0,open=false,editing=false,asThem=false,pendingPhoto=null,finale=false,broken=false;
+function cur(){ return finale?FINALE:DAYS[idx]; }
+function live(){ return asThem; }   /* receiver rules on */
+
+/* ---------- paint ---------- */
+function paintTokens(d){
+  var r=document.documentElement.style;
+  r.setProperty("--sky1",d.sky[0]); r.setProperty("--sky2",d.sky[1]); r.setProperty("--sky3",d.sky[2]);
+  r.setProperty("--view1",d.view[0]); r.setProperty("--view2",d.view[1]); r.setProperty("--view3",d.view[2]);
+  r.setProperty("--ink",d.ink); r.setProperty("--soft",d.soft); r.setProperty("--accent",d.accent);
+  r.setProperty("--frame",d.frame); r.setProperty("--sill",d.sill); r.setProperty("--room",d.room);
+  r.setProperty("--glass",d.glass);
+  candle.style.opacity = d.n<=3 || finale ? "1" : "0";
+}
+function rnd(a,b){ return a+Math.random()*(b-a); }
+function paintWeather(d){
+  var h="",i;
+  for(i=0;i<d.clouds;i++){
+    var w=rnd(90,170)|0,t=rnd(40,230)|0,dur=RM?0:rnd(70,130)|0,dl=-rnd(0,dur)|0;
+    h+='<span class="cloud" style="width:'+w+'px;height:'+(w*0.3|0)+'px;top:'+t+'px;left:0;opacity:'+rnd(.4,.72).toFixed(2)+';animation-duration:'+dur+'s;animation-delay:'+dl+'s"></span>';
+    h+='<span class="cloud" style="width:'+(w*0.5|0)+'px;height:'+(w*0.36|0)+'px;top:'+(t-9)+'px;left:'+(w*0.22|0)+'px;opacity:'+rnd(.4,.66).toFixed(2)+';animation-duration:'+dur+'s;animation-delay:'+dl+'s"></span>';
+  }
+  for(i=0;i<d.stars;i++){
+    var s=rnd(1.6,3.2).toFixed(1);
+    h+='<span class="star" style="width:'+s+'px;height:'+s+'px;left:'+rnd(2,96).toFixed(1)+'%;top:'+rnd(2,62).toFixed(1)+'%;animation-duration:'+rnd(1.6,4.2).toFixed(1)+'s;animation-delay:'+rnd(0,3).toFixed(1)+'s"></span>';
+  }
+  weather.innerHTML=h;
+}
+function paintDeco(d){
+  var h="";
+  if(d.sun){ h+='<span style="position:absolute;right:24px;top:28px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,#FFF8DC 32%,rgba(255,246,200,.48) 60%,rgba(255,246,200,0) 72%)"></span>'; }
+  else if(!finale){ h+='<span style="position:absolute;right:28px;top:32px;width:26px;height:26px;border-radius:50%;background:#FFF6E9;opacity:.9;box-shadow:0 0 18px rgba(255,246,233,.55)"></span>'; }
+  var i,n=finale?10:Math.min(d.stars,9);
+  for(i=0;i<n;i++){
+    var s=rnd(1.4,2.6).toFixed(1);
+    h+='<span class="star" style="width:'+s+'px;height:'+s+'px;left:'+rnd(8,90).toFixed(1)+'%;top:'+rnd(6,40).toFixed(1)+'%;animation-duration:'+rnd(1.8,4).toFixed(1)+'s"></span>';
+  }
+  deco.innerHTML=h;
+}
+/* what the editor currently holds: a new pick, a pending removal, or what is already saved */
+function pendingSrc(){
+  var rec=store[String(cur().n)]||{};
+  if(pendingPhoto===false) return null;
+  return pendingPhoto||rec.photo||null;
+}
+function paintPhotoState(fresh){
+  var src=pendingSrc();
+  if(!src){ photostate.hidden=true; photothumb.removeAttribute("src"); return; }
+  photostate.hidden=false; photothumb.src=src;
+  photosub.textContent=fresh?"Ready to save":"Saved for this day";
+}
+/* the finale card mirrors the midnight day, so it refreshes after a save too */
+function paintFinaleCard(){
+  var rec=store["0"]||{};
+  fshot.innerHTML=rec.photo?'<img alt="" src="'+rec.photo+'">':"";
+  fshot.parentNode.style.display=rec.photo?"block":"none";
+  fnote.textContent=rec.note||"Here's to all of it. See you on the other side.";
+}
+function paintContent(){
+  var d=cur(),rec=store[String(d.n)]||{};
+  if(finale){ bignum.textContent="Happy"; script.textContent="New Year"; }
+  else{ bignum.textContent=d.n===1?"1 day":d.n+" days"; script.textContent="till 2027"; }
+  datel.textContent=pretty(d.d);
+  note.textContent=rec.note||(finale?"Here's to all of it. See you on the other side.":"[YOUR NOTE FOR DAY "+d.n+"]");
+  shot.innerHTML=rec.photo?'<img alt="" src="'+rec.photo+'">':"";
+  panel.classList.toggle("nophoto",!rec.photo);
+  songTitle.textContent=rec.track?rec.track:(finale?"Song for midnight":"Song of the day");
+  songMeta.textContent=rec.track?(rec.artist||"[ARTIST]"):"[TRACK] · [ARTIST]";
+  songLink.href=rec.url||"https://open.spotify.com";
+  sheetTitle.textContent=(finale?"Midnight":"Day "+d.n)+" · "+pretty(d.d);
+  saveBtn.textContent=finale?"Save midnight":"Save day "+d.n;
+  noteIn.value=rec.note||""; trackIn.value=rec.track||"";
+  artistIn.value=rec.artist||""; urlIn.value=rec.url||"";
+  pendingPhoto=null;
+  paintPhotoState(false);
+  if(finale&&broken) paintFinaleCard();
+}
+function paintDots(){
+  var h="",i;
+  for(i=0;i<DAYS.length;i++){
+    var lk=live()&&!unlocked(DAYS[i]);
+    h+='<button type="button" class="dot'+(lk?" lock":"")+'" data-i="'+i+'"'
+      +(i===idx&&!finale?' aria-current="true"':'')+' aria-label="Day '+DAYS[i].n+', '+pretty(DAYS[i].d)+(lk?", locked":"")+'"></button>';
+  }
+  dots.innerHTML=h;
+}
+function render(){
+  var d=cur(),lk=live()&&!unlocked(d);
+  paintTokens(d); paintWeather(d); paintDeco(d); paintContent(); paintDots();
+  wrap.classList.toggle("locked",lk);
+  wrap.classList.remove("breaking"); broken=false;
+  wrap.style.display=""; numspace.hidden=true;
+  finalecard.hidden=true; finalecard.classList.remove("show");
+  head.style.opacity="1"; dots.style.opacity="1";
+  lockText.textContent="Opens "+pretty(d.d);
+  el("hint").textContent=finale?"Tap to step through":"Tap to open";
+  songEl.style.opacity=lk?".35":"1";
+  songEl.style.pointerEvents=lk?"none":"auto";
+  winBtn.setAttribute("aria-disabled",lk?"true":"false");
+  setOpen(lk?false:editing);
+  dev.style.display=asThem?"none":"flex";
+  el("topbar").style.display=asThem?"none":"flex";
+  document.querySelectorAll("#devbtns .dbtn").forEach(function(b){
+    var v=b.getAttribute("data-v");
+    b.setAttribute("aria-current",(v==="f"?finale:(!finale&&+v===idx))?"true":"false");
+  });
+  stopFireworks();   /* midnight stays calm until the window is tapped */
+  waiting.classList.toggle("on", live() && Date.now()<midnightOf(DAYS[0].d));
+}
+function setOpen(v){
+  open=v; wrap.classList.toggle("is-open",v);
+  winBtn.setAttribute("aria-expanded",v?"true":"false");
+  if(v&&editing) sheet.classList.add("up");
+}
+
+/* ---------- the window, and the midnight break-through ---------- */
+function breakThrough(){
+  if(broken) return; broken=true;
+  wrap.classList.add("breaking");
+  head.style.opacity="0"; dots.style.opacity="0"; songEl.style.opacity="0";
+  setTimeout(startFireworks, RM?0:700);
+  setTimeout(function(){ head.style.opacity="1"; }, RM?0:2400);
+  /* once the frame has gone, hand its space to the numerals and the card, so the page lays out normally */
+  setTimeout(function(){
+    wrap.style.display="none";
+    numspace.hidden=false;
+    paintFinaleCard();
+    finalecard.hidden=false;
+    targets=null;                 /* re-aim the particles at the new band */
+  }, RM?0:1900);
+  setTimeout(function(){
+    finalecard.classList.add("show");
+    songEl.style.opacity="1";
+  }, RM?0:4600);
+}
+function tapWindow(){
+  var d=cur();
+  if(live()&&!unlocked(d)) return;
+  if(finale){ setOpen(true); setTimeout(breakThrough, RM?0:620); return; }
+  setOpen(HOVER?true:!open);
+}
+winBtn.addEventListener("mouseenter",function(){ if(HOVER&&!finale&&!(live()&&!unlocked(cur()))) setOpen(true); });
+winBtn.addEventListener("click",tapWindow);
+
+if(!RM){
+  stage.addEventListener("pointermove",function(e){
+    if(broken) return;
+    var cx=window.innerWidth/2,cy=window.innerHeight/2;
+    var dx=(e.clientX-cx)/cx,dy=(e.clientY-cy)/cy;
+    el("wframe").style.transform="translate("+(dx*7).toFixed(1)+"px,"+(dy*5).toFixed(1)+"px) rotateY("+(dx*3).toFixed(1)+"deg)";
+    weather.style.transform="translate("+(dx*-10).toFixed(1)+"px,"+(dy*-6).toFixed(1)+"px)";
+  });
+}
+
+/* ---------- days ---------- */
+dots.addEventListener("click",function(e){
+  var b=e.target.closest(".dot"); if(!b) return;
+  var i=+b.getAttribute("data-i");
+  if(live()&&!unlocked(DAYS[i])) return;
+  finale=false; idx=i; render();
+});
+(function buildDev(){
+  var h="",i;
+  for(i=0;i<DAYS.length;i++) h+='<button type="button" class="dbtn" data-v="'+i+'">'+DAYS[i].n+'</button>';
+  h+='<button type="button" class="dbtn" data-v="f">Midnight</button>';
+  devbtns.innerHTML=h;
+  devbtns.addEventListener("click",function(e){
+    var b=e.target.closest(".dbtn"); if(!b) return;
+    var v=b.getAttribute("data-v");
+    if(v==="f"){ finale=true; } else { finale=false; idx=+v; }
+    render();
+  });
+})();
+
+/* pick the day that matches the real date */
+function todayIndex(){
+  var i,last=-1;
+  for(i=0;i<DAYS.length;i++) if(unlocked(DAYS[i])) last=i;
+  return last;
+}
+
+/* ---------- editing ---------- */
+eyeToggle.addEventListener("click",function(){
+  asThem=!asThem;
+  eyeToggle.setAttribute("aria-pressed",asThem?"true":"false");
+  if(asThem){
+    editing=false; editToggle.setAttribute("aria-pressed","false"); sheet.classList.remove("up");
+    if(Date.now()>=midnightOf(FINALE.d)){ finale=true; }
+    else { var t=todayIndex(); finale=false; idx=t<0?0:t; }
+  }
+  render();
+});
+waiting.addEventListener("click",function(){
+  if(!asThem) return;
+  asThem=false; eyeToggle.setAttribute("aria-pressed","false"); render();
+});
+editToggle.addEventListener("click",function(){
+  editing=!editing;
+  editToggle.setAttribute("aria-pressed",editing?"true":"false");
+  sheet.classList.toggle("up",editing);
+  if(editing) setOpen(true);
+});
+photoIn.addEventListener("change",function(){
+  var f=photoIn.files&&photoIn.files[0]; if(!f) return;
+  var fr=new FileReader();
+  fr.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var max=900,w=im.width,h=im.height,s=Math.min(1,max/Math.max(w,h));
+      var c=document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      pendingPhoto=c.toDataURL("image/jpeg",0.72);
+      shot.innerHTML='<img alt="" src="'+pendingPhoto+'">';
+      panel.classList.remove("nophoto");
+      paintPhotoState(true);
+      photoIn.value="";          /* so picking the same file again still fires */
+    };
+    im.src=fr.result;
+  };
+  fr.readAsDataURL(f);
+});
+function closeEditor(){ editing=false; editToggle.setAttribute("aria-pressed","false"); sheet.classList.remove("up"); }
+photoRemove.addEventListener("click",function(){
+  pendingPhoto=false;
+  shot.innerHTML=""; panel.classList.add("nophoto");
+  paintPhotoState(false);
+});
+saveBtn.addEventListener("click",function(){
+  var k=String(cur().n),rec=store[k]||{};
+  if(pendingPhoto===false) delete rec.photo;
+  else if(pendingPhoto) rec.photo=pendingPhoto;
+  rec.note=noteIn.value.trim(); rec.track=trackIn.value.trim();
+  rec.artist=artistIn.value.trim(); rec.url=urlIn.value.trim();
+  store[k]=rec;
+  if(!persist()) return;
+  paintContent(); closeEditor(); setOpen(true);
+  saved.classList.add("show"); clearTimeout(saved._t);
+  saved._t=setTimeout(function(){ saved.classList.remove("show"); },1500);
+});
+clearBtn.addEventListener("click",function(){ delete store[String(cur().n)]; persist(); paintContent(); });
+
+/* ---------- fireworks that settle into 2027 ---------- */
+var fw=el("fw"),fctx=fw.getContext("2d"),parts=[],raf=0,t0=0,targets=null,running=false;
+function sizeFw(){ var r=window.devicePixelRatio||1; fw.width=Math.floor(fw.clientWidth*r); fw.height=Math.floor(fw.clientHeight*r); fctx.setTransform(r,0,0,r,0,0); }
+function wordPoints(){
+  var W=fw.clientWidth,H=fw.clientHeight;
+  var c=document.createElement("canvas"); c.width=W; c.height=H;
+  var x=c.getContext("2d");
+  x.fillStyle="#fff"; x.textAlign="center"; x.textBaseline="middle";
+  /* centre the numerals on the band reserved for them, so they never sit on the date or the photo */
+  var cy=H*0.38;
+  if(!numspace.hidden){
+    var nr=numspace.getBoundingClientRect(),fr=fw.getBoundingClientRect();
+    cy=nr.top-fr.top+nr.height/2;
+  }
+  x.font="800 "+Math.min(W/3.1,138)+"px Grandstander, system-ui, sans-serif";
+  x.fillText("2027",W/2,cy);
+  var d=x.getImageData(0,0,W,H).data,pts=[],step=5;
+  for(var yy=0;yy<H;yy+=step) for(var xx=0;xx<W;xx+=step) if(d[(yy*W+xx)*4+3]>120) pts.push([xx,yy]);
+  for(var j=pts.length-1;j>0;j--){ var k=Math.random()*(j+1)|0,t=pts[j]; pts[j]=pts[k]; pts[k]=t; }
+  return pts.slice(0,900);
+}
+var HUES=["#FFC95E","#FF8FB1","#8FD8FF","#FFF3C4","#C9A3FF"];
+var assigned=false;
+function burst(cx,cy,count,bg){
+  for(var i=0;i<count;i++){
+    var a=Math.random()*Math.PI*2,sp=rnd(1.4,5.2);
+    parts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.2,c:HUES[Math.random()*HUES.length|0],
+      r:bg?rnd(.9,1.9):rnd(1.2,2.6),life:bg?.82:1,tx:null,ty:null,bg:!!bg});
+  }
+}
+function assign(){
+  if(!targets) targets=wordPoints();
+  if(!targets.length) return;
+  for(var i=0;i<parts.length;i++){ var p=targets[i%targets.length]; parts[i].tx=p[0]; parts[i].ty=p[1]; }
+  assigned=true;
+}
+function frame(ts){
+  if(!running) return;
+  if(!t0) t0=ts;
+  var age=(ts-t0)/1000,W=fw.clientWidth,H=fw.clientHeight;
+  fctx.clearRect(0,0,W,H);
+  if(age<2.6&&parts.length<1100&&Math.random()<0.075) burst(rnd(W*0.16,W*0.84),rnd(H*0.14,H*0.5),72);
+  if(age>2.6&&!assigned) assign();
+  /* once the numerals have formed, keep setting off smaller ones behind them */
+  if(assigned&&parts.length<1600&&Math.random()<0.045){
+    var side=Math.random()<0.5?rnd(W*0.04,W*0.32):rnd(W*0.68,W*0.96);
+    burst(side,rnd(H*0.06,H*0.66),rnd(44,74)|0,true);
+  }
+  for(var i=0;i<parts.length;i++){
+    var p=parts[i];
+    if(p.tx===null){ p.vy+=0.045; p.vx*=0.985; p.vy*=0.985; p.x+=p.vx; p.y+=p.vy; p.life-=0.004; }
+    else { p.x+=(p.tx-p.x)*0.055; p.y+=(p.ty-p.y)*0.055; p.life=Math.min(1,p.life+0.01); }
+    fctx.globalAlpha=Math.max(0,p.life); fctx.fillStyle=p.c;
+    fctx.beginPath(); fctx.arc(p.x,p.y,p.r,0,6.3); fctx.fill();
+  }
+  fctx.globalAlpha=1;
+  parts=parts.filter(function(p){ return p.life>0; });
+  raf=requestAnimationFrame(frame);
+}
+function startFireworks(){
+  if(running) return;
+  running=true; sizeFw(); fw.style.opacity="1"; parts=[]; targets=null; t0=0; assigned=false;
+  burst(fw.clientWidth/2,fw.clientHeight*0.34,120);
+  if(RM) assign();
+  raf=requestAnimationFrame(frame);
+}
+function stopFireworks(){
+  running=false; cancelAnimationFrame(raf); fw.style.opacity="0";
+  setTimeout(function(){ if(!running) fctx.clearRect(0,0,fw.clientWidth,fw.clientHeight); },800);
+}
+stage.addEventListener("click",function(e){
+  if(!running) return;
+  if(e.target.closest("#windowbtn")||e.target.closest("#sheet")||e.target.closest("#dev")||e.target.closest("#song")||e.target.closest("#topbar")) return;
+  var r=fw.getBoundingClientRect();
+  burst(e.clientX-r.left,e.clientY-r.top,80);
+});
+window.addEventListener("resize",function(){ if(running){ sizeFw(); targets=null; } });
+
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ targets=null; });
+render();
+})();
+</script>
+</body>
+</html>
