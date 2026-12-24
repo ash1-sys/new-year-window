@@ -204,6 +204,11 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
     display:grid;place-items:center;color:var(--soft)}
     #songtitle{margin:0;font-family:Grandstander,sans-serif;font-size:13px;font-weight:700;color:var(--ink)}
     #songmeta{margin:2px 0 0;font-size:12px;font-weight:600;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* with artwork: the cover is shown whole, so no rounding, cropping or overlay */
+    #song.card #songart{width:56px;height:56px;border-radius:0;background:none}
+    #song.card #songart svg{display:none}
+    #songart img{width:100%;height:100%;object-fit:contain;display:block}
+    #song.card #songtitle{overflow-wrap:anywhere}
     #dots{display:flex;align-items:center;gap:9px;transition:opacity .6s}
     .dot{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:rgba(16,34,58,.3);transition:transform .2s,background .3s}
     .dot:hover{transform:scale(1.5)}
@@ -476,6 +481,43 @@ function paintDeco(d){
   }
   deco.innerHTML=h;
 }
+/* ---------- the song card: cover and title from Spotify's oEmbed, the plain link if anything fails ---------- */
+var TRACK_RE=/^https:\/\/open\.spotify\.com\/(intl-[a-z-]+\/)?track\/[A-Za-z0-9]+\/?(\?.*)?$/;
+var covers={},songSeq=0;
+function loadCover(url){
+  if(!covers[url]){
+    covers[url]=fetch("https://open.spotify.com/oembed?url="+encodeURIComponent(url),{credentials:"omit"})
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+      .then(function(o){
+        if(!o||typeof o.title!=="string"||!o.title||!/^https:\/\//.test(o.thumbnail_url||"")) throw new Error("no artwork");
+        return new Promise(function(done,fail){
+          var im=new Image(); im.alt="";
+          im.onload=function(){ done({title:o.title,img:im}); };
+          im.onerror=fail;
+          im.src=o.thumbnail_url;
+        });
+      });
+    covers[url].catch(function(){ delete covers[url]; });   /* try again next time */
+  }
+  return covers[url];
+}
+/* rec is empty for a locked day, so nothing about its song reaches the page or the network */
+function paintSong(rec){
+  var seq=++songSeq,old=songEl.querySelector("#songart img");
+  if(old) old.remove();
+  songEl.classList.remove("card");
+  songTitle.textContent=rec.track?rec.track:(finale?"Song for midnight":"Song of the day");
+  songMeta.textContent=rec.track?(rec.artist||"[ARTIST]"):"[TRACK] \u00b7 [ARTIST]";
+  songLink.href=safeUrl(rec.url,"https://open.spotify.com");
+  if(!TRACK_RE.test(rec.url||"")) return;
+  loadCover(rec.url).then(function(c){
+    if(seq!==songSeq) return;   /* another day has been painted since */
+    el("songart").appendChild(c.img);
+    songEl.classList.add("card");
+    songTitle.textContent=c.title;
+    songMeta.textContent="Open in Spotify";
+  }).catch(function(){});
+}
 /* what the editor currently holds: a new pick, a pending removal, or what is already saved */
 function pendingSrc(){
   var rec=store[String(cur().n)]||{};
@@ -503,9 +545,7 @@ function paintContent(){
   note.textContent=rec.note||(finale?"Here's to all of it. See you on the other side.":"[YOUR NOTE FOR DAY "+d.n+"]");
   setShot(shot,rec.photo);
   panel.classList.toggle("nophoto",!rec.photo);
-  songTitle.textContent=rec.track?rec.track:(finale?"Song for midnight":"Song of the day");
-  songMeta.textContent=rec.track?(rec.artist||"[ARTIST]"):"[TRACK] · [ARTIST]";
-  songLink.href=safeUrl(rec.url,"https://open.spotify.com");
+  paintSong(live()&&!unlocked(d)?{}:rec);
   sheetTitle.textContent=(finale?"Midnight":"Day "+d.n)+" · "+pretty(d.d);
   saveBtn.textContent=finale?"Save midnight":"Save day "+d.n;
   noteIn.value=rec.note||""; trackIn.value=rec.track||"";
