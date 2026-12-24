@@ -91,17 +91,23 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
     perspective:1000px}
     .wframe{position:relative;width:272px;height:340px;border-radius:136px 136px 16px 16px;
     background:var(--frame);padding:11px;box-shadow:0 20px 44px rgba(16,34,58,.36),0 2px 0 rgba(255,255,255,.8) inset;
-    transition:background .9s ease,transform 1.5s cubic-bezier(.5,0,.75,0),opacity 1.3s ease .2s}
-    .breaking .wframe{transform:scale(4.2);opacity:0}
+    transition:background .9s ease}
+    #winbox{position:relative;transition:transform 1.5s cubic-bezier(.5,0,.75,0),opacity 1.3s ease .2s}
+    .breaking #winbox{transform:scale(4.2);opacity:0}
     .breaking #sill,.breaking #hint{opacity:0;transition:opacity .6s ease}
     .wbore{position:absolute;inset:11px;border-radius:125px 125px 8px 8px;overflow:hidden;
     background:linear-gradient(180deg,var(--view1) 0%,var(--view2) 62%,var(--view3) 100%);transition:background 1.2s ease}
     .wbore::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
     box-shadow:inset 0 15px 24px rgba(16,34,58,.32),inset 0 -6px 15px rgba(16,34,58,.18)}
     #viewdeco{position:absolute;inset:0;pointer-events:none}
-    #panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:11px;padding:56px 16px 16px;opacity:0;transition:opacity .5s ease .34s}
-    .is-open #panel{opacity:1}
+    /* sits above the window button: hidden unless open, and taps pass through everything but the photo */
+    #panel{position:absolute;inset:11px;border-radius:125px 125px 8px 8px;overflow:hidden;pointer-events:none;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:11px;padding:56px 16px 16px;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s}
+    .is-open #panel{opacity:1;visibility:visible;transition:opacity .5s ease .34s}
+    .shot{position:relative}
+    .photobtn{position:absolute;inset:0;display:block;width:100%;padding:0;border:0;background:none;pointer-events:auto;cursor:zoom-in}
+    .photobtn:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
     #panel.nophoto{padding:30px 18px}
     #panel.nophoto .polaroid{display:none}
     #panel.nophoto #note{font-size:29px;line-height:1.26;max-width:196px}
@@ -141,14 +147,11 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
     #lockmsg p{margin:0;font-size:13px;font-weight:700;line-height:1.4}
     </style>
     <div id="winwrap">
+      <div id="winbox">
       <button type="button" id="windowbtn" aria-expanded="false" aria-label="Open today's window">
         <div class="wframe" id="wframe">
           <div class="wbore">
             <div id="viewdeco"></div>
-            <div id="panel">
-              <div class="polaroid"><div class="shot" id="shot"></div></div>
-              <p id="note">Seven more sleeps and I'll see your face</p>
-            </div>
             <div id="lockmsg">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
               <p id="locktext">Opens 25 Dec</p>
@@ -168,6 +171,11 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
           </div>
         </div>
       </button>
+      <div id="panel">
+        <div class="polaroid"><div class="shot" id="shot"></div></div>
+        <p id="note">Seven more sleeps and I'll see your face</p>
+      </div>
+      </div>
       <div id="sill">
         <div id="sillstuff" aria-hidden="true">
           <svg width="28" height="36" viewBox="0 0 28 36" fill="none"><path d="M14 21c0-6-5-9-9-11 1 6 4 9 9 11Z" fill="#79B071"/><path d="M14 21c0-7 4-10 9-12-1 7-4 10-9 12Z" fill="#8FC585"/><path d="M14 22c0-5 1-9 2-12" stroke="#55814F" stroke-width="1.5" stroke-linecap="round"/><path d="M6 22h16l-2 11H8L6 22Z" fill="#9A7C6B"/><path d="M5 20h18v3H5z" fill="#B08E79"/></svg>
@@ -373,6 +381,24 @@ padding:16px 24px 104px;display:flex;flex-direction:column;align-items:center;ju
   </div>
 </div>
 
+<style>
+#lightbox{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+padding:64px 16px;background:rgba(6,10,22,.94);touch-action:pinch-zoom;overscroll-behavior:contain;
+opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s linear .22s}
+#lightbox.on{opacity:1;visibility:visible;transition:opacity .22s ease}
+#lightimg{max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;transform:scale(.94);transition:transform .22s ease}
+#lightbox.on #lightimg{transform:scale(1)}
+#lightclose{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;
+border:1px solid rgba(255,246,233,.4);background:rgba(255,255,255,.14);color:#FFF6E9;display:grid;place-items:center}
+#lightclose:focus-visible{outline:3px solid #FFF6E9;outline-offset:2px}
+</style>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Photo">
+  <img id="lightimg" alt="">
+  <button type="button" id="lightclose" aria-label="Close photo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</div>
+
 <script>
 (function(){
 "use strict";
@@ -421,7 +447,12 @@ function safeUrl(u,fallback){ return /^https?:\/\//i.test(u||"")?u:fallback; }
 /* photos are built as DOM nodes, never HTML strings, so a card's content can't inject markup */
 function setShot(box,src){
   box.textContent="";
-  if(src&&/^(https:|blob:)/.test(src)){ var im=document.createElement("img"); im.alt=""; im.src=src; box.appendChild(im); }
+  if(src&&/^(https:|blob:)/.test(src)){
+    var im=document.createElement("img"); im.alt=""; im.src=src;
+    var b=document.createElement("button"); b.type="button"; b.className="photobtn";
+    b.setAttribute("aria-label","View photo full size");
+    b.appendChild(im); box.appendChild(b);
+  }
 }
 function toast(msg){
   saved.textContent=msg; saved.classList.add("show"); clearTimeout(saved._t);
@@ -626,10 +657,31 @@ if(!RM){
     if(broken) return;
     var cx=window.innerWidth/2,cy=window.innerHeight/2;
     var dx=(e.clientX-cx)/cx,dy=(e.clientY-cy)/cy;
-    el("wframe").style.transform="translate("+(dx*7).toFixed(1)+"px,"+(dy*5).toFixed(1)+"px) rotateY("+(dx*3).toFixed(1)+"deg)";
+    el("winbox").style.transform="perspective(1000px) translate("+(dx*7).toFixed(1)+"px,"+(dy*5).toFixed(1)+"px) rotateY("+(dx*3).toFixed(1)+"deg)";
     weather.style.transform="translate("+(dx*-10).toFixed(1)+"px,"+(dy*-6).toFixed(1)+"px)";
   });
 }
+
+/* ---------- photo, full screen ---------- */
+var lightbox=el("lightbox"),lightimg=el("lightimg"),lightclose=el("lightclose"),opener=null;
+function lockScroll(v){ document.documentElement.style.overflow=document.body.style.overflow=v?"hidden":""; }
+function openPhoto(btn){
+  opener=btn; lightimg.src=btn.querySelector("img").src;
+  lightbox.classList.add("on"); lockScroll(true); lightclose.focus();
+}
+function closePhoto(){
+  lightbox.classList.remove("on"); lockScroll(false);
+  (opener&&opener.isConnected?opener:winBtn).focus();   /* the photo may have been repainted meanwhile */
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest(".photobtn"); if(b) openPhoto(b);
+});
+lightbox.addEventListener("click",function(e){ if(e.target!==lightimg) closePhoto(); });
+document.addEventListener("keydown",function(e){
+  if(!lightbox.classList.contains("on")) return;
+  if(e.key==="Escape") closePhoto();
+  else if(e.key==="Tab"){ e.preventDefault(); lightclose.focus(); }   /* the only control in the dialog */
+});
 
 /* ---------- days ---------- */
 dots.addEventListener("click",function(e){
