@@ -881,7 +881,8 @@ function mintId(){
   for(var i=0;i<a.length;i++) o+=c[a[i]%36];
   return o;
 }
-function viewerLink(id){ return location.origin+"/?card="+id; }
+var PUBLIC_URL="https://new-year-window.vercel.app";   /* recipient links never point at a preview */
+function viewerLink(id){ return PUBLIC_URL+"/?card="+id; }
 function copyLink(id){
   var u=viewerLink(id);
   (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ toast("Link copied"); },
